@@ -1,0 +1,734 @@
+/* 알고리즘 시각화 위젯. 모든 규칙을 .algo-viz 아래로 한정해 기존 글 스타일과 섞이지 않게 함.
+   바탕색 · 글자색 · 선은 site.css의 테마 변수를 그대로 써서 Light/Dark 전환을 따라감. */
+
+.algo-viz {
+  --av-compare: #6ea8fe;
+  --av-pivot: #f2a65a;
+  --av-target: #e879a6;
+  --av-done: #7b8697;
+  --av-result: #5fcf8a;
+  --av-cell-bg: var(--paper-strong);
+  --av-mono: "Fira Code", "Cascadia Code", Consolas, monospace;
+
+  margin: 28px 0;
+  padding: 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--paper-muted);
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+:root[data-theme="light"] .algo-viz {
+  --av-compare: #2f6fd6;
+  --av-pivot: #c76a14;
+  --av-target: #c0367a;
+  --av-done: #8a929c;
+  --av-result: #23884a;
+}
+
+.algo-viz .av-error:empty {
+  display: none;
+}
+
+.algo-viz .av-error {
+  margin: 8px 0 0;
+  color: var(--av-target);
+  font-size: 0.88rem;
+}
+
+.algo-viz button,
+.algo-viz select,
+.algo-viz input {
+  font: inherit;
+  color: inherit;
+}
+
+/* ── 머리: 제목 + 단계 표시 ───────────────────────────── */
+.algo-viz .av-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+
+.algo-viz .av-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.algo-viz .av-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.algo-viz .av-phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.algo-viz .av-phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.algo-viz .av-phase-no {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--line);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.algo-viz .av-phase.is-past {
+  color: var(--ink-soft);
+}
+
+.algo-viz .av-phase.is-current {
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.algo-viz .av-phase.is-current .av-phase-no {
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.algo-viz .av-phase.is-skipped {
+  opacity: 0.45;
+  text-decoration: line-through;
+  cursor: default;
+}
+
+/* ── 본문: 왼쪽 배열/설명, 오른쪽 코드 ──────────────────── */
+.algo-viz .av-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.algo-viz .av-visual {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.algo-viz .av-stage {
+  padding: 18px 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  overflow-x: auto;
+}
+
+.algo-viz .av-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--av-n, 1), minmax(28px, 54px));
+  grid-template-rows: 20px auto 20px 20px auto;
+  justify-content: center;
+  column-gap: 6px;
+  row-gap: 4px;
+}
+
+.algo-viz .av-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 2px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--av-cell-bg);
+  font-family: var(--av-mono);
+  font-size: 1.05rem;
+  font-weight: 600;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+}
+
+.algo-viz .av-cell[data-role="compare"] {
+  border-color: var(--av-compare);
+  background: color-mix(in srgb, var(--av-compare) 14%, var(--av-cell-bg));
+}
+
+.algo-viz .av-cell[data-role="pivot"] {
+  border-color: var(--av-pivot);
+  background: color-mix(in srgb, var(--av-pivot) 22%, var(--av-cell-bg));
+}
+
+.algo-viz .av-cell[data-role="target"] {
+  border-color: var(--av-target);
+  background: color-mix(in srgb, var(--av-target) 20%, var(--av-cell-bg));
+}
+
+.algo-viz .av-cell[data-role="done"] {
+  border-style: dashed;
+  border-color: var(--av-done);
+  color: var(--ink-soft);
+}
+
+.algo-viz .av-cell[data-role="result"] {
+  border-color: var(--av-result);
+  background: color-mix(in srgb, var(--av-result) 14%, var(--av-cell-bg));
+}
+
+.algo-viz .av-index {
+  align-self: center;
+  text-align: center;
+  color: var(--ink-faint);
+  font-family: var(--av-mono);
+  font-size: 0.72rem;
+}
+
+.algo-viz .av-pointer {
+  align-self: end;
+  text-align: center;
+  color: var(--accent);
+  font-family: var(--av-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.algo-viz .av-pointer::after {
+  content: " ↓";
+}
+
+.algo-viz .av-pointer.is-multi {
+  justify-self: center;
+  white-space: pre;
+  font-size: 0.7rem;
+  line-height: 1.1;
+}
+
+.algo-viz .av-pointer.is-multi::after {
+  content: none;
+}
+
+.algo-viz .av-tag {
+  justify-self: center;
+  align-self: center;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--paper);
+}
+
+.algo-viz .av-tag[data-role="compare"] { background: var(--av-compare); }
+.algo-viz .av-tag[data-role="pivot"] { background: var(--av-pivot); }
+.algo-viz .av-tag[data-role="target"] { background: var(--av-target); }
+
+.algo-viz .av-range {
+  position: relative;
+  height: 9px;
+  margin: 2px 4px 18px;
+  border: 1.5px solid var(--ink-faint);
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+}
+
+.algo-viz .av-range-label {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+/* ── 보조 상태 (hash map, stack, dp 배열 등) ───────────── */
+.algo-viz .av-aux {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.algo-viz .av-aux[hidden] {
+  display: none;
+}
+
+.algo-viz .av-aux-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.algo-viz .av-aux-label {
+  flex: 0 0 auto;
+  min-width: 4.5em;
+  padding-top: 3px;
+  color: var(--ink-faint);
+  font-family: var(--av-mono);
+  font-size: 0.75rem;
+}
+
+.algo-viz .av-aux-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.algo-viz .av-aux-item {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.algo-viz .av-aux-cell {
+  min-width: 26px;
+  padding: 2px 7px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--av-cell-bg);
+  font-family: var(--av-mono);
+  font-size: 0.8rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.algo-viz .av-aux-cell[data-role="compare"] { border-color: var(--av-compare); background: color-mix(in srgb, var(--av-compare) 14%, var(--av-cell-bg)); }
+.algo-viz .av-aux-cell[data-role="pivot"] { border-color: var(--av-pivot); background: color-mix(in srgb, var(--av-pivot) 22%, var(--av-cell-bg)); }
+.algo-viz .av-aux-cell[data-role="target"] { border-color: var(--av-target); background: color-mix(in srgb, var(--av-target) 20%, var(--av-cell-bg)); }
+.algo-viz .av-aux-cell[data-role="done"] { border-style: dashed; border-color: var(--av-done); color: var(--ink-soft); }
+.algo-viz .av-aux-cell[data-role="result"] { border-color: var(--av-result); background: color-mix(in srgb, var(--av-result) 14%, var(--av-cell-bg)); }
+
+.algo-viz .av-aux-mark {
+  color: var(--ink-faint);
+  font-family: var(--av-mono);
+  font-size: 0.65rem;
+}
+
+.algo-viz .av-aux-empty {
+  padding-top: 3px;
+  color: var(--ink-faint);
+  font-size: 0.78rem;
+}
+
+.algo-viz .av-empty {
+  grid-column: 1 / -1;
+  padding: 14px 0;
+  color: var(--ink-faint);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.algo-viz .av-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+
+.algo-viz .av-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.algo-viz .av-swatch {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--line-strong);
+  border-radius: 3px;
+}
+
+.algo-viz .av-legend [data-role="compare"] .av-swatch { border-color: var(--av-compare); background: color-mix(in srgb, var(--av-compare) 25%, transparent); }
+.algo-viz .av-legend [data-role="pivot"] .av-swatch { border-color: var(--av-pivot); background: color-mix(in srgb, var(--av-pivot) 35%, transparent); }
+.algo-viz .av-legend [data-role="target"] .av-swatch { border-color: var(--av-target); background: color-mix(in srgb, var(--av-target) 30%, transparent); }
+.algo-viz .av-legend [data-role="done"] .av-swatch { border-style: dashed; border-color: var(--av-done); }
+.algo-viz .av-legend [data-role="result"] .av-swatch { border-color: var(--av-result); background: color-mix(in srgb, var(--av-result) 25%, transparent); }
+
+.algo-viz .av-explain {
+  padding: 12px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--paper);
+  min-height: 104px;
+}
+
+.algo-viz .av-explain-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 4px;
+}
+
+.algo-viz .av-step-label {
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.algo-viz .av-vars {
+  color: var(--ink-faint);
+  font-family: var(--av-mono);
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+}
+
+.algo-viz .av-text {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+/* ── 코드 ─────────────────────────────────────────────── */
+.algo-viz .av-code-panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.algo-viz .av-panel-title {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-faint);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.algo-viz .av-code {
+  margin: 0;
+  /* Fira Code 합자는 >= 를 ≥ 로 그림. 글에서 등호 유무를 설명하므로 원래 기호를 보여 줌 */
+  font-variant-ligatures: none;
+  padding: 8px 0;
+  overflow-x: auto;
+  font-family: var(--av-mono);
+  font-size: 0.78rem;
+  line-height: 1.7;
+}
+
+.algo-viz .av-code-line {
+  display: flex;
+  min-width: max-content;
+  padding-right: 12px;
+  border-left: 3px solid transparent;
+  color: var(--ink-soft);
+}
+
+.algo-viz .av-code-line code {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  white-space: pre;
+}
+
+.algo-viz .av-code-no {
+  flex: 0 0 2.6em;
+  padding-right: 0.9em;
+  text-align: right;
+  color: var(--ink-faint);
+  opacity: 0.6;
+  user-select: none;
+}
+
+.algo-viz .av-code-line.is-active {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ── 조작 ─────────────────────────────────────────────── */
+.algo-viz .av-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 14px;
+}
+
+.algo-viz .av-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.algo-viz .av-btn {
+  min-width: 40px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.algo-viz .av-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.algo-viz .av-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.algo-viz .av-btn-primary {
+  min-width: 104px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.algo-viz .av-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.algo-viz .av-btn:focus-visible,
+.algo-viz .av-phase:focus-visible,
+.algo-viz .av-chip:focus-visible,
+.algo-viz .av-select:focus-visible,
+.algo-viz .av-field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.algo-viz .av-speed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.algo-viz .av-select {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.algo-viz .av-progress-wrap {
+  display: flex;
+  flex: 1 1 160px;
+  align-items: center;
+  gap: 10px;
+}
+
+.algo-viz .av-progress {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  overflow: hidden;
+}
+
+.algo-viz .av-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.algo-viz .av-progress-text {
+  min-width: 4.5em;
+  text-align: right;
+  color: var(--ink-soft);
+  font-family: var(--av-mono);
+  font-size: 0.8rem;
+}
+
+/* ── 입력 ─────────────────────────────────────────────── */
+.algo-viz .av-input {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.algo-viz .av-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.algo-viz .av-input-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.algo-viz .av-field {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--paper);
+  font-family: var(--av-mono);
+  font-size: 0.9rem;
+}
+
+.algo-viz .av-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.algo-viz .av-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.algo-viz .av-chip:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+/* ── 좁은 화면 ────────────────────────────────────────── */
+/* 한 열이 되면 조작 버튼이 긴 코드 아래로 밀려 단계마다 스크롤해야 함.
+   그래서 배열 · 설명 → 조작 → 코드 → 입력 순서로 다시 배치함 */
+@media (max-width: 960px) {
+  .algo-viz {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .algo-viz .av-body {
+    display: contents;
+  }
+
+  .algo-viz .av-head,
+  .algo-viz .av-controls,
+  .algo-viz .av-input {
+    margin: 0;
+  }
+
+  .algo-viz .av-code-panel {
+    order: 1;
+  }
+
+  .algo-viz .av-input {
+    order: 2;
+  }
+}
+
+/* 문자열처럼 긴 값: core.js가 algo.cellWidth를 --av-cell-w로 넣음 */
+.algo-viz.is-wide .av-grid {
+  grid-template-columns: repeat(var(--av-n, 1), minmax(44px, var(--av-cell-w, 96px)));
+}
+
+.algo-viz.is-wide .av-cell {
+  aspect-ratio: auto;
+  height: 46px;
+  padding: 0 6px;
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
+/* 칸이 많은 경우: core.js가 algo.compact면 붙임 */
+.algo-viz.is-compact .av-grid {
+  grid-template-columns: repeat(var(--av-n, 1), minmax(16px, 32px));
+  column-gap: 2px;
+  padding-inline: 10px; /* 양 끝 칸의 포인터 이름(right)이 넘치지 않게 */
+}
+
+.algo-viz.is-compact .av-cell {
+  font-size: 0.74rem;
+  border-radius: 6px;
+}
+
+@media (max-width: 560px) {
+  .algo-viz {
+    padding: 12px;
+    margin-left: -4px;
+    margin-right: -4px;
+  }
+
+  .algo-viz .av-grid {
+    column-gap: 4px;
+    grid-template-columns: repeat(var(--av-n, 1), minmax(22px, 44px));
+  }
+
+  .algo-viz .av-cell {
+    font-size: 0.9rem;
+    border-radius: 8px;
+  }
+
+  /* idx1, idx처럼 긴 포인터 이름이 이웃 칸과 겹치지 않게 화살표를 뺌 */
+  .algo-viz .av-pointer {
+    font-size: 0.7rem;
+  }
+
+  .algo-viz .av-pointer::after {
+    content: none;
+  }
+
+  .algo-viz .av-phase-name {
+    display: none;
+  }
+
+  .algo-viz .av-phase.is-current .av-phase-name {
+    display: inline;
+  }
+
+  .algo-viz .av-buttons {
+    flex: 1 1 100%;
+  }
+
+  .algo-viz .av-buttons .av-btn {
+    flex: 1;
+  }
+
+  .algo-viz .av-input-label > span {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .algo-viz .av-cell,
+  .algo-viz .av-progress-fill {
+    transition: none;
+  }
+}
