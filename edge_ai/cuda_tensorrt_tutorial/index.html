@@ -1,0 +1,203 @@
+<!doctype html><html lang=ko><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>VS Code 실습 노트 | CUDA와 TensorRT로 손글씨 읽기</title><style>*{box-sizing:border-box}body{margin:0;background:#fbfcfa;color:#1b2526;font:16px/1.82 Pretendard,malgun gothic,sans-serif;word-break:keep-all;overflow-wrap:anywhere}main{max-width:900px;margin:auto;padding:40px 28px 96px}header,section{border-bottom:1px solid #ccd6d3;padding:38px 0}header{padding-top:4px}h1,h2,h3{line-height:1.35;letter-spacing:-.035em;text-wrap:balance}h1{font-size:clamp(32px,5vw,52px);margin:16px 0}h2{font-size:29px;margin:0 0 20px}h3{font-size:20px;margin:30px 0 10px}p{max-width:73ch;margin:12px 0}a{color:#075b77;text-underline-offset:4px}nav,.row{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}nav{margin:18px 0 0;font-size:14px}.tag,h2 span{color:#426800;font-weight:700}h2 span{margin-right:15px;font:700 20px Consolas,monospace}pre,code,output{font-family:Consolas,malgun gothic,monospace}code{color:#174f62;background:#e8f0f3;padding:2px 4px;border-radius:3px;font-size:.93em}pre{background:#101d26;color:#edf6fa;white-space:pre;overflow:auto;padding:20px;font-size:14px;line-height:1.65;border-radius:6px;margin:10px 0 18px;tab-size:4}button,select{font:inherit;font-size:14px;border:1px solid #b1c1bd;border-radius:5px;padding:7px 13px;background:#fff;color:#163f48;cursor:pointer}button:hover,select:hover{background:#e2f1d5}button.primary{background:#325b16;color:#fff;border-color:#325b16;font-size:16px;padding:10px 18px}button.primary:hover{background:#203e0c}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #1581aa;outline-offset:3px}.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:#455461;margin-top:18px}.bar button{padding:3px 12px}figure{margin:26px 0 8px;background:#12222c;color:#edf5f7;border-radius:8px;padding:26px;display:grid;grid-template-columns:minmax(160px,220px)1fr;align-items:center;gap:32px}#pixels{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;aspect-ratio:1}#pixels button{min-width:0;padding:0;border:0;border-radius:1px;font:12px Consolas,monospace}#pixels button[aria-pressed=true]{outline:3px solid #ffac55;z-index:1}figure h3{margin:12px 0 6px}figure p{font-size:14px;color:#d5e0e6}output{color:#c4ef83;font-size:15px}figure select{max-width:100%}aside{padding:15px 19px;background:#edf5e1;color:#234812;margin:18px 0;border-radius:5px}summary{cursor:pointer;font-weight:700;color:#175874;padding:10px 0}details{margin:14px 0}#source{max-height:65vh}td,th{padding:10px 8px;border-bottom:1px solid #dbe2e0;text-align:left;vertical-align:top}table{width:100%;border-collapse:collapse;font-size:15px}th{color:#385450}small{color:#495a5f}@media(max-width:640px){main{padding:22px 16px}section{padding:30px 0}figure{grid-template-columns:1fr;gap:16px;padding:18px}#pixels{width:min(100%,248px);margin:auto}h2{font-size:24px}pre{padding:14px;font-size:13px}td,th{padding:8px 4px}}@media print{body{font-size:11pt}main{padding:0}nav,.bar button,.primary,#status,select{display:none}pre,#source{white-space:pre-wrap;overflow-wrap:anywhere;max-height:none;overflow:visible;background:#fff;color:#000;border:1px solid #ccc}figure{print-color-adjust:exact;break-inside:avoid}h2,h3{break-after:avoid}details{display:block}}</style></head><body><style>.study-backbar{all:initial;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;width:100%;padding:.55rem 1.1rem;font:500 13px/1.4 system-ui,-apple-system,segoe ui,apple sd gothic neo,malgun gothic,sans-serif;color:inherit;background:rgba(127,127,127,7%);border-bottom:1px solid rgba(127,127,127,.22)}.study-backbar a{all:unset;cursor:pointer;color:inherit;opacity:.78;border-radius:4px}.study-backbar a:hover{opacity:1;text-decoration:underline;text-underline-offset:3px}.study-backbar a:focus-visible{opacity:1;outline:2px solid currentColor;outline-offset:2px}.study-backbar span{all:unset;opacity:.4}@media print{.study-backbar{display:none}}</style><nav class=study-backbar aria-label="사이트 위치"><a href=/Study/>🗂 Study Notes</a>
+<span aria-hidden=true>/</span>
+<a href=/Study/edge_ai/>← Edge AI</a></nav><main><header><div class=tag>VS Code 실습 노트　/　Windows · Python · CUDA C++</div><h1>CUDA와 TensorRT로<br>손글씨 숫자 읽기</h1><p>픽셀 하나를 처리하는 GPU 커널을 직접 수정하고, 손글씨 256장을 분류하는 엔진을 만듭니다. 마지막에는 CPU와 GPU의 예측을 대조하고 전처리를 포함할 때 시간이 얼마나 달라지는지 측정합니다.</p><figure><div id=pixels aria-label="손글씨 원본 픽셀 64개"></div><figcaption><label for=sample>테스트 이미지 </label><select id=sample></select><h3 id=result></h3><p id=scores></p><p>왼쪽 위부터 0번입니다. 픽셀을 선택해 담당 스레드와 정규화 결과를 확인하세요.</p><output id=trace aria-live=polite></output></figcaption></figure><small>실제 테스트 세트의 첫 10장과 CPU 모델의 점수입니다. 이 그림은 기록된 값을 보여 주며 브라우저에서 GPU 추론을 실행하지 않습니다.</small><nav aria-label=목차><a href=#setup>환경 준비</a><a href=#file>예제 저장</a><a href=#cuda>CUDA 커널</a><a href=#train>학습과 ONNX</a><a href=#engine>엔진 빌드</a><a href=#run>추론과 측정</a><a href=#debug>문제 해결</a></nav></header><section id=setup><h2><span>01</span>VS Code에서 실습 폴더 열기</h2><p>실행 기준은 Windows x64, GeForce RTX 3090, 드라이버 621.14, CUDA Toolkit 13.0, Python 3.11입니다. 아래 명령은 <b>VS Code의 PowerShell 터미널</b>에서 실행합니다. 실습용 패키지는 새 폴더 안에만 설치합니다.</p><ol><li><a href=https://www.nvidia.com/en-us/drivers/>NVIDIA 드라이버</a>와 <a href=https://developer.nvidia.com/cuda-toolkit-archive>CUDA Toolkit 13.0</a>, <a href=https://www.python.org/downloads/windows/>Python 3.11 x64</a>, <a href=https://code.visualstudio.com/>VS Code</a>를 준비합니다. 다른 GPU는 먼저 <a href=https://docs.nvidia.com/deeplearning/tensorrt/latest/getting-started/support-matrix.html>TensorRT 지원 범위</a>를 확인하세요.</li><li>VS Code의 확장 탭에서 Microsoft의 <b>Python</b>과 <b>Python Debugger</b>를 설치합니다. 파일 → 폴더 열기에서 새 빈 폴더 <code>digits-lab</code>을 엽니다.</li><li>터미널 → 새 터미널을 선택합니다. 설치 후 환경 변수가 바뀌었다면 VS Code를 완전히 종료한 뒤 다시 여세요.</li></ol><pre>nvidia-smi
+nvcc --version
+py -3.11 --version</pre><p>첫 명령은 GPU와 드라이버를, 두 번째는 실제 Toolkit 버전을 보여 줍니다. <code>nvidia-smi</code>의 CUDA 표시는 드라이버가 지원하는 상한이라 두 값이 달라도 됩니다. 아래는 CUDA 13용입니다. 12용과 섞지 마세요.</p><pre>py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install numpy==2.4.6 scikit-learn==1.9.1 onnx==1.24.0 cupy-cuda13x==14.3.0 tensorrt-cu13==11.5.0.63
+.\.venv\Scripts\python.exe -c "import cupy as cp, tensorrt as trt; print(cp.cuda.runtime.getDeviceCount(), trt.__version__, cp.arange(3).get())"</pre><p>GPU 한 대라면 <code>1 11.5.0.63 [0 1 2]</code>가 보입니다. TensorRT 라이브러리만 약 2GB이므로 설치 중에는 네트워크와 충분한 디스크 공간이 필요합니다. 손글씨 데이터는 scikit-learn에 들어 있어 따로 받지 않습니다.</p><aside><b>인터프리터 선택</b>　Ctrl+Shift+P → Python: Select Interpreter → <code>.venv\Scripts\python.exe</code>. 목록에 없으면 Enter interpreter path로 지정합니다. 아래 명령은 가상환경을 직접 호출하므로 PowerShell 실행 정책을 바꿀 필요가 없습니다.</aside></section><section id=file><h2><span>02</span>실습 코드 한 파일 저장하기</h2><p>이 HTML을 Chrome 또는 Edge에서 열고 아래 버튼으로 <code>digits_lab.py</code>를 저장한 다음, VS Code에서 연 <code>digits-lab</code> 폴더로 옮기세요. 버튼이 동작하지 않으면 전체 소스를 복사해 같은 이름의 새 파일에 붙여 넣습니다.</p><div class=row><button class=primary id=save>digits_lab.py 저장</button><button id=copy>전체 소스 복사</button><small id=status role=status></small></div><details id=listing><summary>전체 Python 소스와 CUDA 커널 보기</summary><pre id=source>from pathlib import Path
+import sys
+import numpy as np
+import cupy as cp
+
+ROOT = Path(__file__).resolve().parent
+BATCH = 256
+BLOCK = 256
+
+
+def samples():
+    from sklearn.datasets import load_digits
+    from sklearn.model_selection import train_test_split
+    x, y = load_digits(return_X_y=True)
+    return train_test_split(x.astype(np.uint8), y, test_size=BATCH,
+                            stratify=y, random_state=42)
+
+
+normalize = cp.RawKernel(r&#x27;&#x27;&#x27;
+extern &quot;C&quot; __global__
+void normalize(const unsigned char* src, float* dst, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &gt;= n) return;
+    dst[i] = src[i] / 16.0f;
+}
+&#x27;&#x27;&#x27;, &#x27;normalize&#x27;)
+
+
+def preprocess(src, dst):
+    blocks = (src.size + BLOCK - 1) // BLOCK
+    normalize((blocks,), (BLOCK,), (src, dst, np.int32(src.size)))
+
+
+def check_cuda():
+    _, test, _, labels = samples()
+    for pixels in (test, test.ravel()[:257]):
+        src = cp.asarray(pixels)
+        dst = cp.full(src.shape, cp.nan, dtype=cp.float32)
+        preprocess(src, dst)
+        actual = dst.get()
+        np.testing.assert_array_equal(actual, pixels.astype(np.float32) / 16)
+        print(&quot;CUDA PASS | pixels:&quot;, src.size, &quot;blocks:&quot;, (src.size + BLOCK - 1) // BLOCK)
+    print(&quot;label:&quot;, labels[0])
+    print(test[0].reshape(8, 8))
+
+
+def train():
+    import onnx
+    from onnx import helper as h, numpy_helper as nh, TensorProto as T
+    from sklearn.neural_network import MLPClassifier
+    x, test, y, labels = samples()
+    x = x.astype(np.float32) / 16
+    test = test.astype(np.float32) / 16
+    clf = MLPClassifier(hidden_layer_sizes=(64,), random_state=7,
+                        max_iter=500, early_stopping=True, n_iter_no_change=20)
+    clf.fit(x, y)
+    w1, w2 = clf.coefs_
+    b1, b2 = clf.intercepts_
+    logits = np.maximum(test @ w1 + b1, 0) @ w2 + b2
+    np.testing.assert_array_equal(logits.argmax(1), clf.predict(test))
+    params = dict(w1=w1, b1=b1, w2=w2, b2=b2)
+    nodes = [
+        h.make_node(&quot;MatMul&quot;, [&quot;pixels&quot;, &quot;w1&quot;], [&quot;a&quot;]),
+        h.make_node(&quot;Add&quot;, [&quot;a&quot;, &quot;b1&quot;], [&quot;b&quot;]),
+        h.make_node(&quot;Relu&quot;, [&quot;b&quot;], [&quot;hidden&quot;]),
+        h.make_node(&quot;MatMul&quot;, [&quot;hidden&quot;, &quot;w2&quot;], [&quot;c&quot;]),
+        h.make_node(&quot;Add&quot;, [&quot;c&quot;, &quot;b2&quot;], [&quot;scores&quot;]),
+    ]
+    graph = h.make_graph(nodes, &quot;digits&quot;,
+        [h.make_tensor_value_info(&quot;pixels&quot;, T.FLOAT, [BATCH, 64])],
+        [h.make_tensor_value_info(&quot;scores&quot;, T.FLOAT, [BATCH, 10])],
+        [nh.from_array(v.astype(np.float32), k) for k, v in params.items()])
+    model = h.make_model(graph, opset_imports=[h.make_opsetid(&quot;&quot;, 17)], ir_version=9)
+    onnx.checker.check_model(model)
+    onnx.save(model, str(ROOT / &quot;digits.onnx&quot;))
+    np.savez(ROOT / &quot;reference.npz&quot;, raw=(test * 16).astype(np.uint8),
+             labels=labels, logits=logits)
+    print(&quot;CPU accuracy: %.2f%%&quot; % (100 * clf.score(test, labels)))
+
+
+def build():
+    import tensorrt as trt
+    log = trt.Logger(trt.Logger.WARNING)
+    builder = trt.Builder(log)
+    net = builder.create_network(0)
+    parser = trt.OnnxParser(net, log)
+    if not parser.parse((ROOT / &quot;digits.onnx&quot;).read_bytes()):
+        raise RuntimeError(&quot;\n&quot;.join(str(parser.get_error(i)) for i in range(parser.num_errors)))
+    config = builder.create_builder_config()
+    config.set_memory_pool_limit(trt.MemoryPoolType.WORKSPACE, 256 &lt;&lt; 20)
+    plan = builder.build_serialized_network(net, config)
+    if plan is None:
+        raise RuntimeError(&quot;TensorRT build failed; see log above&quot;)
+    (ROOT / &quot;digits.engine&quot;).write_bytes(bytes(plan))
+    print(&quot;Built digits.engine:&quot;, len(bytes(plan)), &quot;bytes&quot;)
+
+
+def run():
+    import tensorrt as trt
+    data = np.load(ROOT / &quot;reference.npz&quot;)
+    raw, ref, labels = data[&quot;raw&quot;], data[&quot;logits&quot;], data[&quot;labels&quot;]
+    log = trt.Logger(trt.Logger.WARNING)
+    runtime = trt.Runtime(log)
+    engine = runtime.deserialize_cuda_engine((ROOT / &quot;digits.engine&quot;).read_bytes())
+    if engine is None:
+        raise RuntimeError(&quot;Rebuild digits.engine on this GPU&quot;)
+    ctx = engine.create_execution_context()
+    if ctx is None:
+        raise RuntimeError(&quot;Cannot create execution context&quot;)
+    stream = cp.cuda.Stream(non_blocking=True)
+    with stream:
+        src = cp.asarray(raw)
+        x = cp.empty(raw.shape, dtype=cp.float32)
+        out = cp.empty(ref.shape, dtype=cp.float32)
+        for name, buf in ((&quot;pixels&quot;, x), (&quot;scores&quot;, out)):
+            if tuple(engine.get_tensor_shape(name)) != buf.shape or engine.get_tensor_dtype(name) != trt.float32:
+                raise ValueError(&quot;Unexpected shape or dtype: &quot; + name)
+            if not ctx.set_tensor_address(name, int(buf.data.ptr)):
+                raise RuntimeError(&quot;Cannot bind &quot; + name)
+
+        def infer():
+            if not ctx.execute_async_v3(stream_handle=int(stream.ptr)):
+                raise RuntimeError(&quot;Inference failed&quot;)
+
+        def pipeline():
+            preprocess(src, x)
+            infer()
+
+        pipeline()
+        stream.synchronize()
+        pred = out.get()
+        np.testing.assert_array_equal(x.get(), raw.astype(np.float32) / 16)
+        diff = float(np.max(np.abs(pred - ref)))
+        ids = pred.argmax(1)
+        agree = np.mean(ids == ref.argmax(1))
+        print(&quot;first 10 | true:&quot;, labels[:10], &quot;TRT:&quot;, ids[:10])
+        print(f&quot;accuracy={np.mean(ids == labels):.2%} agreement={agree:.2%} max_abs={diff:.6g}&quot;)
+        if not np.isfinite(diff) or diff &gt; 0.1 or agree &lt; 0.99:
+            raise RuntimeError(&quot;Check normalization, weights and engine version&quot;)
+        for name, work in [(&quot;TRT&quot;, infer), (&quot;CUDA + TRT&quot;, pipeline)]:
+            for _ in range(30):
+                work()
+            stream.synchronize()
+            times = []
+            start, end = cp.cuda.Event(), cp.cuda.Event()
+            for _ in range(7):
+                start.record(stream)
+                for _ in range(200):
+                    work()
+                end.record(stream)
+                end.synchronize()
+                times.append(cp.cuda.get_elapsed_time(start, end) / 200)
+            print(f&quot;{name}: {np.median(times):.5f} ms/batch (median)&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    steps = {&quot;cuda&quot;: check_cuda, &quot;train&quot;: train, &quot;build&quot;: build, &quot;run&quot;: run}
+    if len(sys.argv) != 2 or sys.argv[1] not in steps:
+        raise SystemExit(&quot;Usage: python digits_lab.py cuda|train|build|run&quot;)
+    steps[sys.argv[1]]()
+</pre></details><pre data-label="폴더 구조 · 실행 후">digits-lab\
+  .venv\
+  digits_lab.py    ← 직접 저장
+  digits.onnx      ← train: 모델 구조와 가중치
+  reference.npz    ← train: 입력, 정답, CPU 점수
+  digits.engine    ← build: GPU용 실행 계획</pre><p>명령은 <code>cuda → train → build → run</code> 순서입니다. CUDA C++ 코드는 Python 파일의 <code>cp.RawKernel</code> 안에 있습니다. CuPy가 실행 시 NVRTC로 컴파일하므로 별도 CMake 프로젝트나 직접 <code>nvcc</code>로 빌드하는 단계가 없습니다.</p></section><section id=cuda><h2><span>03</span>스레드 하나로 픽셀 하나 처리하기</h2><pre>.\.venv\Scripts\python.exe .\digits_lab.py cuda</pre><pre data-label="실행 결과 앞부분">CUDA PASS | pixels: 16384 blocks: 64
+CUDA PASS | pixels: 257 blocks: 2
+label: 8</pre><p>이 데이터는 8×8 흑백 이미지입니다. 픽셀은 0부터 16까지이므로 16으로 나눠 모델이 학습한 0~1 범위로 맞춥니다. 일반적인 8비트 사진처럼 255로 나누면 안 됩니다.</p><pre data-label="digits_lab.py · normalize 핵심부">int i = blockIdx.x * blockDim.x + threadIdx.x;
+if (i &gt;= n) return;
+dst[i] = src[i] / 16.0f;</pre><p><b>첫 이미지에서 0행 3열을 따라가 보세요.</b> 블록 0의 스레드 3이 원본 12를 읽어 0.75를 씁니다. 앞서 살펴본 PS RoI Align은 한 칸을 만들 때 주변 네 점을 읽었지만, 이 커널은 한 점만 읽습니다.</p><pre data-label="BLOCK = 256일 때의 배치">블록 0    i =     0 …   255    이미지 0~3
+블록 1    i =   256 …   511    이미지 4~7
+   ⋮
+블록 63   i = 16128 … 16383    이미지 252~255</pre><p><code>normalize((blocks,), (BLOCK,), ...)</code>에서 첫 튜플은 블록 수, 둘째는 블록당 스레드 수입니다. 256장에 64픽셀씩 총 16,384개입니다. 두 번째 검사는 일부러 257개만 넣습니다. 두 번째 블록의 스레드 0만 일하고 나머지 255개는 범위 검사에서 종료합니다. <code>dst.get()</code>으로 결과를 CPU에 가져와 NumPy와 모든 값을 비교합니다.</p><aside><b>직접 바꾸기</b>　<code>BLOCK = 128</code>로 수정하고 저장한 뒤 같은 명령을 실행하세요. 블록 수는 128과 3으로 바뀌어도 두 검사 모두 통과해야 합니다. 이후 256으로 복원하세요.</aside></section><section id=train><h2><span>04</span>작은 분류기 학습과 ONNX 변환</h2><pre>.\.venv\Scripts\python.exe .\digits_lab.py train</pre><p>실제 손글씨 1,797장 중 256장은 평가용으로 남기고 나머지 1,541장을 학습 과정에 넣습니다. 그중 일부는 학습을 멈출 시점을 정하는 검증용입니다. <code>train()</code>에서 CPU로 학습한 가중치와 편향을 가져와 아래 다섯 연산으로 ONNX 그래프를 만듭니다.</p><pre data-label="숫자 하나당 10개 점수 생성">pixels [256, 64]
+  ↓ MatMul(w1) → Add(b1) → ReLU
+hidden [256, 64]
+  ↓ MatMul(w2) → Add(b2)
+scores [256, 10] → argmax → 예측 숫자 256개</pre><p>점수는 확률이 아닙니다. 가장 큰 점수의 위치만 필요하므로 순위를 바꾸지 않는 Softmax는 생략했습니다. 코드에서는 NumPy로 계산한 최댓값 위치가 <code>clf.predict()</code>와 같은지 확인한 후 ONNX 구조를 검사합니다. 실제 변환 결과는 06에서 비교합니다.</p><p><b>확인할 것:</b> 터미널에 <code>CPU accuracy: 97.27%</code>처럼 정확도가 나오고 탐색기에 <code>digits.onnx</code>와 <code>reference.npz</code>가 생깁니다. 학습 환경에 따라 수치는 달라질 수 있습니다.</p></section><section id=engine><h2><span>05</span>내 GPU에서 TensorRT 엔진 만들기</h2><pre>.\.venv\Scripts\python.exe .\digits_lab.py build</pre><p>먼저 <code>build()</code>를 열어 세 지점을 찾으세요. <code>parser.parse</code>는 ONNX를 읽고, <code>set_memory_pool_limit</code>는 연산 구현이 사용할 작업 공간 한도를 256MiB로 정합니다. 전체 GPU 메모리 사용량 제한은 아닙니다. <code>build_serialized_network</code>는 GPU에 맞는 구현을 골라 저장 가능한 엔진을 만듭니다.</p><p><code>Built digits.engine: … bytes</code>가 보이면 성공입니다. ONNX 노드가 다섯 개여도 커널이 다섯 번 실행된다는 뜻은 아닙니다. 실제 융합 여부와 실행 횟수는 프로파일러로 확인해야 합니다. 직접 작성한 정규화 커널은 ONNX 밖에 있으므로 TensorRT가 자동으로 합치지 않습니다.</p><aside>엔진은 매번 빌드하지 않습니다. 모델을 다시 학습했거나 GPU·TensorRT 환경을 바꿨다면 다시 빌드하세요. 외부에서 받은 신뢰할 수 없는 엔진은 로드하지 마세요.</aside></section><section id=run><h2><span>06</span>GPU 메모리를 연결하고 결과 비교하기</h2><pre>.\.venv\Scripts\python.exe .\digits_lab.py run</pre><pre data-label="같은 CUDA 스트림에서 실행되는 순서">CPU 원본 → GPU src (uint8)
+              ↓ normalize 커널
+            GPU x (float32)  ← pixels에 이 주소를 등록
+              ↓ TensorRT execute_async_v3
+            GPU out          ← scores에 이 주소를 등록
+              ↓ 동기화 후 CPU 복사
+            정답 및 기준 점수 비교</pre><p><code>ctx.set_tensor_address</code>는 데이터를 복사하지 않고 GPU 버퍼의 주소를 등록합니다. CUDA가 쓴 <code>x</code>를 TensorRT가 그대로 읽습니다. 같은 스트림에 순서대로 요청했기 때문에 두 작업 사이에는 CPU 대기가 필요 없습니다. CPU가 결과를 읽을 때는 완료를 기다립니다.</p><h3>실제 실행 기록 · RTX 3090</h3><pre data-label="기본 설정으로 한 번 실행한 예">first 10 | true: [8 3 7 5 0 2 4 8 4 1] TRT: [1 3 7 5 0 2 4 8 4 1]
+accuracy=97.27% agreement=100.00% max_abs=0.0024302
+TRT: 0.01099 ms/batch (median)
+CUDA + TRT: 0.01873 ms/batch (median)</pre><table><thead><tr><th>지표</th><th>결과를 읽는 법</th></tr></thead><tbody><tr><td>accuracy</td><td>실제 정답과 249장 일치. 첫 이미지의 정답은 8인데 두 모델 모두 1로 예측했습니다.</td></tr><tr><td>agreement</td><td>CPU와 TensorRT의 예측은 256장 모두 일치했습니다. 원래 모델의 오답도 그대로 남습니다.</td></tr><tr><td>max_abs</td><td>2,560개 점수 중 가장 큰 절댓값 차이입니다. 분류가 같아도 점수는 조금 다를 수 있습니다.</td></tr></tbody></table><p>이 실습에서는 일치율 99% 미만, 최대 오차 0.1 초과 또는 비정상 숫자가 나오면 중단합니다. 학습용 기준이며 실제 제품에는 모델별 허용치를 정해야 합니다.</p><h3>무엇을 잰 시간인가?</h3><p>입출력은 이미 GPU에 있습니다. 30번 예열하고 CUDA 이벤트 사이에서 200회 실행한 평균을 7번 구해 중앙값을 출력합니다. <b>256장 한 묶음</b>의 시간이며 디스크 읽기, 엔진 빌드, CPU와 GPU 간 복사, 정답 비교는 제외합니다. 아주 작은 모델이라 Python의 실행 요청 간격도 영향을 줍니다. 두 값의 차이가 순수 커널 실행 시간은 아닙니다.</p><aside><b>실험</b>　<code>BLOCK</code>만 128, 256, 512로 바꿔 매번 <code>cuda</code>와 <code>run</code>을 실행하세요. 정확도와 일치율을 먼저 비교한 뒤 두 시간의 변화를 기록하세요. 블록 크기만 바꾼 경우 엔진을 다시 만들지 않습니다.</aside></section><section id=debug><h2><span>07</span>VS Code에서 멈춰 보고 문제 해결하기</h2><p><code>digits_lab.py</code>에서 <code>pred = out.get()</code> 줄 왼쪽을 클릭해 중단점을 설정합니다. 새 실습 폴더에 <code>.vscode</code> 폴더를 만들고 그 안에 <code>launch.json</code>을 아래 내용으로 저장하세요. 실행 및 디버그에서 <b>Digits 추론</b>을 선택하고 F5를 누릅니다.</p><pre data-label=.vscode\launch.json>{
+  "version": "0.2.0",
+  "configurations": [{
+    "name": "Digits 추론",
+    "type": "debugpy",
+    "request": "launch",
+    "program": "${workspaceFolder}\\digits_lab.py",
+    "args": ["run"],
+    "console": "integratedTerminal"
+  }]
+}</pre><p>F10으로 한 줄 실행한 뒤 디버그 콘솔에서 <code>x.shape</code>, <code>pred[0].argmax()</code>, <code>labels[0]</code>를 비교하세요. F5로 계속합니다. Python 중단점은 문자열 안의 GPU 코드에서는 멈추지 않습니다. 시간 측정은 디버거를 끄고 다시 하세요.</p><table><thead><tr><th>증상</th><th>먼저 확인할 곳</th></tr></thead><tbody><tr><td>모듈을 찾지 못함</td><td>터미널 위치와 선택한 인터프리터가 같은 폴더의 .venv인지 확인하고 01의 설치 오류부터 해결합니다.</td></tr><tr><td>NVRTC 또는 DLL 오류</td><td>PowerShell에서 <code>$env:CUDA_PATH</code>와 <code>where.exe nvcc</code>를 확인합니다. Toolkit 13의 NVRTC 구성 요소와 드라이버를 점검한 뒤 VS Code를 다시 엽니다.</td></tr><tr><td>엔진 로드 실패</td><td>현재 GPU에서 build를 다시 실행합니다. BATCH나 모델을 바꿨다면 train부터 다시 시작합니다. 이 엔진은 입력 크기가 고정입니다.</td></tr><tr><td>CUDA PASS 실패</td><td>16.0f로 나누는지, 올림 나눗셈과 범위 검사가 있는지 봅니다. 257개만 실패하면 마지막 블록을 점검합니다.</td></tr><tr><td>예측이 달라짐</td><td>원본과 정규화 값, ONNX와 기준 파일의 생성 시점, 엔진 재빌드 여부 순으로 확인합니다.</td></tr></tbody></table><h3>공식 참고 자료</h3><nav><a href=https://code.visualstudio.com/docs/python/environments>VS Code 환경 선택</a><a href=https://docs.cupy.dev/en/stable/reference/generated/cupy.RawKernel.html>CuPy RawKernel</a><a href=https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html>손글씨 데이터</a><a href=https://docs.nvidia.com/deeplearning/tensorrt/latest/installing-tensorrt/install-pip.html>TensorRT 설치</a><a href=https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/python-api-docs.html>TensorRT Python API</a><a href=#sample>이미지로 돌아가기 ↑</a></nav></section></main><script>const examples=[{pixels:[0,0,5,12,8,0,1,0,0,0,11,16,5,13,6,0,0,0,2,15,16,12,1,0,0,0,0,10,16,6,0,0,0,0,1,15,16,7,0,0,0,0,8,16,16,11,0,0,0,0,11,16,16,9,0,0,0,0,6,12,12,3,0,0],label:8,scores:[-7.317241668701172,2.1701061725616455,.05902422219514847,-.36438241600990295,-2.6731812953948975,-6.806558609008789,-3.4131178855895996,-1.5487629175186157,1.9834390878677368,-4.585428714752197]},{pixels:[0,0,1,7,12,3,0,0,0,4,16,12,12,10,0,0,0,14,9,0,11,8,0,0,0,7,5,0,15,4,0,0,0,0,0,2,14,7,0,0,0,0,0,0,2,13,9,0,0,0,5,10,4,0,14,5,0,0,1,9,15,16,16,8],label:3,scores:[-4.452277183532715,-1.697035551071167,2.870802164077759,3.764400005340576,-6.096212387084961,-2.4270172119140625,-3.245626926422119,-4.342259883880615,-1.0254251956939697,.12293438613414764]},{pixels:[0,0,8,11,8,10,14,8,0,3,15,11,12,16,5,1,0,1,16,0,11,8,0,0,0,0,1,5,16,5,0,0,0,0,3,15,16,14,0,0,0,0,7,16,3,0,0,0,0,0,6,13,0,0,0,0,0,0,11,7,0,0,0,0],label:7,scores:[-6.761688709259033,-2.6870009899139404,.6617221236228943,-.7311223149299622,-3.810591220855713,-1.0163429975509644,-6.738466262817383,5.575130939483643,-2.2858588695526123,-2.5844926834106445]},{pixels:[0,0,6,11,16,16,3,0,0,5,16,15,5,0,0,0,0,11,16,15,2,0,0,0,0,12,15,12,12,0,0,0,0,2,1,4,16,0,0,0,0,0,0,0,16,4,0,0,0,0,0,2,16,3,0,0,0,0,5,16,13,0,0,0],label:5,scores:[-4.250141620635986,-1.7705340385437012,-6.049980640411377,-1.1488717794418335,-2.142133951187134,5.957890510559082,-3.3587894439697266,-4.803969860076904,-.5493318438529968,-1.0597609281539917]},{pixels:[0,0,7,12,13,2,0,0,0,0,14,13,8,13,0,0,0,3,16,1,0,11,2,0,0,4,14,0,0,5,8,0,0,5,8,0,0,5,8,0,0,4,16,0,2,14,7,0,0,2,16,10,14,15,1,0,0,0,6,14,14,4,0,0],label:0,scores:[6.630619525909424,-8.9192533493042,-2.6779086589813232,-3.6099753379821777,-2.9309353828430176,-1.502647876739502,-.4796663820743561,-5.624333381652832,-1.6119354963302612,-2.236872911453247]},{pixels:[0,2,14,16,6,0,0,0,0,12,14,12,15,0,0,0,0,11,2,8,12,0,0,0,0,0,0,11,11,0,0,0,0,0,2,16,4,0,0,0,0,0,7,13,0,0,0,0,0,1,14,13,8,8,7,0,0,2,15,16,16,15,8,0],label:2,scores:[-5.141128063201904,-1.2231007814407349,7.809669017791748,1.4259648323059082,-9.093871116638184,-.6753416061401367,-2.550879955291748,-3.602323293685913,-.30600228905677795,-3.3739376068115234]},{pixels:[0,0,3,16,4,0,0,0,0,0,12,13,2,5,0,0,0,2,16,6,10,15,1,0,0,9,15,3,16,11,7,0,0,12,16,16,15,11,5,0,0,3,9,16,3,0,0,0,0,0,2,16,3,0,0,0,0,0,6,14,0,0,0,0],label:4,scores:[-1.9642767906188965,-1.4035401344299316,-5.462278842926025,-10.029541015625,5.044732093811035,-3.886944055557251,-3.004270076751709,1.9343115091323853,-3.609006404876709,-2.6601269245147705]},{pixels:[0,0,0,10,16,7,0,0,0,0,2,15,4,14,2,0,0,0,0,13,8,16,0,0,0,0,0,10,16,14,1,0,0,0,8,16,16,7,0,0,0,1,15,6,8,12,0,0,0,1,13,5,12,9,0,0,0,0,1,11,15,6,0,0],label:8,scores:[-5.107293605804443,-.142543226480484,-2.963517189025879,-.20051516592502594,-2.923271894454956,-6.807772636413574,-2.835824489593506,-2.703855514526367,4.237807750701904,-2.0137171745300293]},{pixels:[0,0,0,13,8,0,0,0,0,0,2,15,1,0,0,0,0,0,11,10,0,8,2,0,0,4,16,5,11,16,8,0,0,7,16,16,16,16,3,0,0,2,13,9,16,12,0,0,0,0,0,7,16,6,0,0,0,0,0,13,15,1,0,0],label:4,scores:[-2.356264114379883,-1.5345368385314941,-8.871322631835938,-8.847336769104004,6.212070465087891,-4.097374439239502,-.3384934067726135,-1.687896728515625,-1.7461223602294922,-4.07150411605835]},{pixels:[0,0,0,3,12,12,2,0,0,0,7,15,16,16,0,0,0,4,15,9,14,16,3,0,0,2,0,0,14,16,0,0,0,0,0,0,14,16,0,0,0,0,0,0,15,13,0,0,0,0,0,0,16,14,1,0,0,0,0,3,16,13,2,0],label:1,scores:[-5.232828617095947,1.7173717021942139,-2.1530027389526367,.14513292908668518,-3.5791075229644775,-4.77231502532959,-7.14706563949585,-3.2336013317108154,-1.1161130666732788,-.4858497977256775]}],el=e=>document.getElementById(e),select=el("sample"),grid=el("pixels");let current=3;examples.forEach((e,t)=>select.add(new Option("샘플 "+t,t)));function trace(e){current=e;const n=Number(select.value),s=examples[n].pixels[e],t=64*n+e;[...grid.children].forEach((t,n)=>t.setAttribute("aria-pressed",String(n===e))),el("trace").textContent=`블록 ${Math.floor(t/256)} · 스레드 ${t%256} · i=${t} → ${s}/16 = ${s/16}`}function draw(){const e=examples[select.value],t=e.scores.map((e,t)=>[e,t]).sort((e,t)=>t[0]-e[0]);el("result").textContent=`정답 ${e.label} · 예측 ${t[0][1]} (${e.label===t[0][1]?"정답":"오답"})`,el("scores").textContent="상위 점수: "+t.slice(0,2).map(([e,t])=>`숫자 ${t} → ${e.toFixed(3)}`).join(" / "),grid.replaceChildren(),e.pixels.forEach((e,t)=>{const n=document.createElement("button");n.textContent=e,n.style.background=`hsl(81 63% ${14+e*4.5}%)`,n.style.color=e>=7?"#081506":"white",n.setAttribute("aria-label",`${Math.floor(t/8)}행 ${t%8}열 값 ${e}`),n.onclick=()=>trace(t),grid.append(n)}),trace(current)}select.onchange=draw,draw();const source=el("source");el("save").onclick=()=>{const e=document.createElement("a");e.download="digits_lab.py",e.href=URL.createObjectURL(new Blob([source.textContent],{type:"text/plain;charset=utf-8"})),e.click(),setTimeout(()=>URL.revokeObjectURL(e.href),15e3),el("status").textContent="브라우저 다운로드 목록을 확인하세요."};async function copy(e,t){try{await navigator.clipboard.writeText(e.textContent);const n=t.textContent;t.textContent="복사됨",setTimeout(()=>t.textContent=n,1600)}catch{e===source&&(el("listing").open=!0);const n=document.createRange();n.selectNodeContents(e);const s=getSelection();s.removeAllRanges(),s.addRange(n),t.textContent="선택됨 · Ctrl+C"}}el("copy").onclick=()=>copy(source,el("copy")),document.querySelectorAll("pre:not(#source)").forEach(e=>{const t=document.createElement("div");t.className="bar",t.textContent=e.dataset.label||"PowerShell";const n=document.createElement("button");n.textContent="복사",n.onclick=()=>copy(e,n),t.append(n),e.before(t)})</script></body></html>

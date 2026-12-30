@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>Metrics on Study Notes</title><link>https://kimchioverfit.github.io/Study/mldnn/basics/metrics/</link><description>Recent content in Metrics on Study Notes</description><generator>Hugo</generator><language>ko-kr</language><atom:link href="https://kimchioverfit.github.io/Study/mldnn/basics/metrics/index.xml" rel="self" type="application/rss+xml"/><item><title>F1 Score</title><link>https://kimchioverfit.github.io/Study/mldnn/basics/metrics/f1/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://kimchioverfit.github.io/Study/mldnn/basics/metrics/f1/</guid><description>&lt;h1 id="f1-score--precision과-recall의-조화평균"&gt;F1 Score — Precision과 Recall의 조화평균&lt;/h1&gt;
+&lt;blockquote&gt;
+&lt;p&gt;정확도(accuracy)가 거짓말을 하는 상황에서 쓰는 지표. &lt;strong&gt;맞힌 것 중 진짜 비율(precision)&lt;/strong&gt; 과 &lt;strong&gt;찾아야 할 것 중 찾은 비율(recall)&lt;/strong&gt; 을 하나로 합침.
+손실 함수가 아니라 &lt;strong&gt;평가 지표&lt;/strong&gt;임 — 미분이 안 되므로 그대로 학습에 쓰지는 못함. 미분 가능하게 만든 형태가 &lt;a class="inline-link" href="https://kimchioverfit.github.io/Study/mldnn/basics/loss_functions/dice/"&gt;Dice Loss&lt;/a&gt;
+임.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;hr&gt;
+&lt;h2 id="1-출발점--confusion-matrix"&gt;1. 출발점 — Confusion Matrix&lt;/h2&gt;
+&lt;table&gt;
+	&lt;thead&gt;
+			&lt;tr&gt;
+					&lt;th&gt;&lt;/th&gt;
+					&lt;th&gt;예측 Positive&lt;/th&gt;
+					&lt;th&gt;예측 Negative&lt;/th&gt;
+			&lt;/tr&gt;
+	&lt;/thead&gt;
+	&lt;tbody&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;strong&gt;실제 Positive&lt;/strong&gt;&lt;/td&gt;
+					&lt;td&gt;TP (맞게 찾음)&lt;/td&gt;
+					&lt;td&gt;FN (놓침)&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;strong&gt;실제 Negative&lt;/strong&gt;&lt;/td&gt;
+					&lt;td&gt;FP (헛짚음)&lt;/td&gt;
+					&lt;td&gt;TN (맞게 넘김)&lt;/td&gt;
+			&lt;/tr&gt;
+	&lt;/tbody&gt;
+&lt;/table&gt;
+$$
+\text{Precision} = \frac{TP}{TP + FP}, \qquad \text{Recall} = \frac{TP}{TP + FN}
+$$&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Precision(정밀도)&lt;/strong&gt; — &amp;ldquo;Positive라고 한 것 중 진짜는 몇 %인가&amp;rdquo;. 분모가 &lt;strong&gt;내가 찍은 것&lt;/strong&gt;임. 헛짚음(FP)에 벌점&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Recall(재현율)&lt;/strong&gt; — &amp;ldquo;진짜 Positive 중 몇 %를 잡았나&amp;rdquo;. 분모가 &lt;strong&gt;정답에 있는 것&lt;/strong&gt;임. 놓침(FN)에 벌점&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;둘은 &lt;strong&gt;threshold로 맞바꿀 수 있음&lt;/strong&gt;. 기준을 높이면 확실한 것만 찍으니 precision이 오르고 recall이 떨어짐. 기준을 낮추면 반대임. 그래서 하나만 보면 의미가 없고, 극단으로 몰면 둘 중 하나는 1.0을 만들 수 있음 (전부 Positive로 찍으면 recall $= 1$).&lt;/p&gt;</description></item></channel></rss>

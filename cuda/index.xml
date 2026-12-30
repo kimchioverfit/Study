@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>CUDA on Study Notes</title><link>https://kimchioverfit.github.io/Study/cuda/</link><description>Recent content in CUDA on Study Notes</description><generator>Hugo</generator><language>ko-kr</language><atom:link href="https://kimchioverfit.github.io/Study/cuda/index.xml" rel="self" type="application/rss+xml"/><item><title/><link>https://kimchioverfit.github.io/Study/cuda/cuda_memory/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://kimchioverfit.github.io/Study/cuda/cuda_memory/</guid><description>&lt;h1 id="cuda-memory--메모리-계층과-전송"&gt;CUDA Memory — 메모리 계층과 전송&lt;/h1&gt;
+&lt;blockquote&gt;
+&lt;p&gt;결론부터 아주 쉽게: GPU 코드가 느리면 대개 계산이 아니라 &lt;strong&gt;메모리&lt;/strong&gt; 때문임.
+점검 순서는 &lt;strong&gt;① CPU ↔ GPU 복사를 줄임 → ② 이웃한 thread가 이웃한 주소를 읽게 함 → ③ 여러 번 읽는 값은 shared memory에 올림&lt;/strong&gt;임.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;hr&gt;
+&lt;h2 id="-1-메모리-종류"&gt;🔷 1. 메모리 종류&lt;/h2&gt;
+&lt;table&gt;
+	&lt;thead&gt;
+			&lt;tr&gt;
+					&lt;th&gt;종류&lt;/th&gt;
+					&lt;th&gt;누가 보나&lt;/th&gt;
+					&lt;th&gt;속도&lt;/th&gt;
+					&lt;th&gt;크기&lt;/th&gt;
+					&lt;th&gt;쓰는 곳&lt;/th&gt;
+			&lt;/tr&gt;
+	&lt;/thead&gt;
+	&lt;tbody&gt;
+			&lt;tr&gt;
+					&lt;td&gt;register&lt;/td&gt;
+					&lt;td&gt;thread 하나&lt;/td&gt;
+					&lt;td&gt;가장 빠름&lt;/td&gt;
+					&lt;td&gt;작음&lt;/td&gt;
+					&lt;td&gt;지역 변수&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;shared&lt;/td&gt;
+					&lt;td&gt;같은 block&lt;/td&gt;
+					&lt;td&gt;빠름&lt;/td&gt;
+					&lt;td&gt;SM당 수십~수백 KB&lt;/td&gt;
+					&lt;td&gt;반복해서 읽는 조각&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;L1 / L2 캐시&lt;/td&gt;
+					&lt;td&gt;자동&lt;/td&gt;
+					&lt;td&gt;중간&lt;/td&gt;
+					&lt;td&gt;L2는 MB 단위&lt;/td&gt;
+					&lt;td&gt;하드웨어가 관리함&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;global&lt;/td&gt;
+					&lt;td&gt;전체&lt;/td&gt;
+					&lt;td&gt;느림&lt;/td&gt;
+					&lt;td&gt;GB 단위&lt;/td&gt;
+					&lt;td&gt;입력 · 출력 텐서&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;constant&lt;/td&gt;
+					&lt;td&gt;전체, 읽기 전용&lt;/td&gt;
+					&lt;td&gt;캐시되면 빠름&lt;/td&gt;
+					&lt;td&gt;64 KB&lt;/td&gt;
+					&lt;td&gt;모든 thread가 같은 값을 읽을 때&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;local&lt;/td&gt;
+					&lt;td&gt;thread 하나&lt;/td&gt;
+					&lt;td&gt;&lt;strong&gt;global과 같음&lt;/strong&gt;&lt;/td&gt;
+					&lt;td&gt;-&lt;/td&gt;
+					&lt;td&gt;register가 모자랄 때 밀려나는 곳&lt;/td&gt;
+			&lt;/tr&gt;
+	&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;blockquote&gt;
+&lt;p&gt;⚠️ &lt;strong&gt;local memory는 이름과 달리 가까운 메모리가 아님.&lt;/strong&gt; 물리적으로는 global memory와 같은 DRAM에 있음. &amp;ldquo;나만 쓴다&amp;quot;는 뜻의 local임.&lt;/p&gt;</description></item><item><title/><link>https://kimchioverfit.github.io/Study/cuda/cuda_python_sample/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://kimchioverfit.github.io/Study/cuda/cuda_python_sample/</guid><description>&lt;div class="highlight"&gt;&lt;pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"&gt;&lt;code class="language-python" data-lang="python"&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;&lt;span style="color:#f92672"&gt;import&lt;/span&gt; numpy &lt;span style="color:#66d9ef"&gt;as&lt;/span&gt; np
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;&lt;span style="color:#f92672"&gt;from&lt;/span&gt; numba &lt;span style="color:#f92672"&gt;import&lt;/span&gt; cuda, float32
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;&lt;span style="color:#75715e"&gt;# 2D Convolution CUDA 커널&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;&lt;span style="color:#a6e22e"&gt;@cuda.jit&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;&lt;span style="color:#66d9ef"&gt;def&lt;/span&gt; &lt;span style="color:#a6e22e"&gt;conv2d_kernel&lt;/span&gt;(img, kernel, output):
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt; i, j &lt;span style="color:#f92672"&gt;=&lt;/span&gt; cuda&lt;span style="color:#f92672"&gt;.&lt;/span&gt;grid(&lt;span style="color:#ae81ff"&gt;2&lt;/span&gt;)
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt; kH, kW &lt;span style="color:#f92672"&gt;=&lt;/span&gt; kernel&lt;span style="color:#f92672"&gt;.&lt;/span&gt;shape
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt; H, W &lt;span style="color:#f92672"&gt;=&lt;/span&gt; img&lt;span style="color:#f92672"&gt;.&lt;/span&gt;shape
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt; &lt;span style="color:#75715e"&gt;# 유효한 범위 내에서만 계산 (valid padding)&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt; &lt;span style="color:#66d9ef"&gt;if&lt;/span&gt; i &lt;span style="color:#f92672"&gt;&amp;lt;&lt;/span&gt; H &lt;span style="color:#f92672"&gt;-&lt;/span&gt; kH &lt;span style="color:#f92672"&gt;+&lt;/span&gt; &lt;span style="color:#ae81ff"&gt;1&lt;/span&gt; &lt;span style="color:#f92672"&gt;and&lt;/span&gt; j &lt;span style="color:#f92672"&gt;&amp;lt;&lt;/span&gt; W &lt;span style="color:#f92672"&gt;-&lt;/span&gt; kW &lt;span style="color:#f92672"&gt;+&lt;/span&gt; &lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;:
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt; val &lt;span style="color:#f92672"&gt;=&lt;/span&gt; &lt;span style="color:#ae81ff"&gt;0.0&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt; &lt;span style="color:#66d9ef"&gt;for&lt;/span&gt; ki &lt;span style="color:#f92672"&gt;in&lt;/span&gt; range(kH):
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt; &lt;span style="color:#66d9ef"&gt;for&lt;/span&gt; kj &lt;span style="color:#f92672"&gt;in&lt;/span&gt; range(kW):
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt; val &lt;span style="color:#f92672"&gt;+=&lt;/span&gt; img[i &lt;span style="color:#f92672"&gt;+&lt;/span&gt; ki, j &lt;span style="color:#f92672"&gt;+&lt;/span&gt; kj] &lt;span style="color:#f92672"&gt;*&lt;/span&gt; kernel[ki, kj]
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt; output[i, j] &lt;span style="color:#f92672"&gt;=&lt;/span&gt; val
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;&lt;span style="color:#75715e"&gt;# 입력 이미지와 필터&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;image &lt;span style="color:#f92672"&gt;=&lt;/span&gt; np&lt;span style="color:#f92672"&gt;.&lt;/span&gt;random&lt;span style="color:#f92672"&gt;.&lt;/span&gt;rand(&lt;span style="color:#ae81ff"&gt;64&lt;/span&gt;, &lt;span style="color:#ae81ff"&gt;64&lt;/span&gt;)&lt;span style="color:#f92672"&gt;.&lt;/span&gt;astype(np&lt;span style="color:#f92672"&gt;.&lt;/span&gt;float32)
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;kernel &lt;span style="color:#f92672"&gt;=&lt;/span&gt; np&lt;span style="color:#f92672"&gt;.&lt;/span&gt;array([[&lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;, &lt;span style="color:#ae81ff"&gt;0&lt;/span&gt;, &lt;span style="color:#f92672"&gt;-&lt;/span&gt;&lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;],
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt; [&lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;, &lt;span style="color:#ae81ff"&gt;0&lt;/span&gt;, &lt;span style="color:#f92672"&gt;-&lt;/span&gt;&lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;],
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt; [&lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;, &lt;span style="color:#ae81ff"&gt;0&lt;/span&gt;, &lt;span style="color:#f92672"&gt;-&lt;/span&gt;&lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;]], dtype&lt;span style="color:#f92672"&gt;=&lt;/span&gt;np&lt;span style="color:#f92672"&gt;.&lt;/span&gt;float32) &lt;span style="color:#75715e"&gt;# Sobel-like 필터&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;&lt;span style="color:#75715e"&gt;# 출력 배열 (valid padding)&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;out_shape &lt;span style="color:#f92672"&gt;=&lt;/span&gt; (image&lt;span style="color:#f92672"&gt;.&lt;/span&gt;shape[&lt;span style="color:#ae81ff"&gt;0&lt;/span&gt;] &lt;span style="color:#f92672"&gt;-&lt;/span&gt; kernel&lt;span style="color:#f92672"&gt;.&lt;/span&gt;shape[&lt;span style="color:#ae81ff"&gt;0&lt;/span&gt;] &lt;span style="color:#f92672"&gt;+&lt;/span&gt; &lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;,
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt; image&lt;span style="color:#f92672"&gt;.&lt;/span&gt;shape[&lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;] &lt;span style="color:#f92672"&gt;-&lt;/span&gt; kernel&lt;span style="color:#f92672"&gt;.&lt;/span&gt;shape[&lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;] &lt;span style="color:#f92672"&gt;+&lt;/span&gt; &lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;)
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;output &lt;span style="color:#f92672"&gt;=&lt;/span&gt; np&lt;span style="color:#f92672"&gt;.&lt;/span&gt;zeros(out_shape, dtype&lt;span style="color:#f92672"&gt;=&lt;/span&gt;np&lt;span style="color:#f92672"&gt;.&lt;/span&gt;float32)
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;&lt;span style="color:#75715e"&gt;# GPU 메모리로 복사&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;d_img &lt;span style="color:#f92672"&gt;=&lt;/span&gt; cuda&lt;span style="color:#f92672"&gt;.&lt;/span&gt;to_device(image)
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;d_kernel &lt;span style="color:#f92672"&gt;=&lt;/span&gt; cuda&lt;span style="color:#f92672"&gt;.&lt;/span&gt;to_device(kernel)
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;d_output &lt;span style="color:#f92672"&gt;=&lt;/span&gt; cuda&lt;span style="color:#f92672"&gt;.&lt;/span&gt;device_array(out_shape, dtype&lt;span style="color:#f92672"&gt;=&lt;/span&gt;np&lt;span style="color:#f92672"&gt;.&lt;/span&gt;float32)
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;&lt;span style="color:#75715e"&gt;# 커널 실행 구성&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;threadsperblock &lt;span style="color:#f92672"&gt;=&lt;/span&gt; (&lt;span style="color:#ae81ff"&gt;16&lt;/span&gt;, &lt;span style="color:#ae81ff"&gt;16&lt;/span&gt;)
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;blockspergrid_x &lt;span style="color:#f92672"&gt;=&lt;/span&gt; (out_shape[&lt;span style="color:#ae81ff"&gt;0&lt;/span&gt;] &lt;span style="color:#f92672"&gt;+&lt;/span&gt; threadsperblock[&lt;span style="color:#ae81ff"&gt;0&lt;/span&gt;] &lt;span style="color:#f92672"&gt;-&lt;/span&gt; &lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;) &lt;span style="color:#f92672"&gt;//&lt;/span&gt; threadsperblock[&lt;span style="color:#ae81ff"&gt;0&lt;/span&gt;]
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;blockspergrid_y &lt;span style="color:#f92672"&gt;=&lt;/span&gt; (out_shape[&lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;] &lt;span style="color:#f92672"&gt;+&lt;/span&gt; threadsperblock[&lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;] &lt;span style="color:#f92672"&gt;-&lt;/span&gt; &lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;) &lt;span style="color:#f92672"&gt;//&lt;/span&gt; threadsperblock[&lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;]
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;blockspergrid &lt;span style="color:#f92672"&gt;=&lt;/span&gt; (blockspergrid_x, blockspergrid_y)
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;&lt;span style="color:#75715e"&gt;# CUDA 커널 실행&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;conv2d_kernel[blockspergrid, threadsperblock](d_img, d_kernel, d_output)
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;&lt;span style="color:#75715e"&gt;# 결과 복사&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;result &lt;span style="color:#f92672"&gt;=&lt;/span&gt; d_output&lt;span style="color:#f92672"&gt;.&lt;/span&gt;copy_to_host()
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;&lt;span style="color:#75715e"&gt;# 결과 확인&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;print(&lt;span style="color:#e6db74"&gt;&amp;#34;Convolution 결과 (일부):&amp;#34;&lt;/span&gt;)
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;print(result[:&lt;span style="color:#ae81ff"&gt;5&lt;/span&gt;, :&lt;span style="color:#ae81ff"&gt;5&lt;/span&gt;])&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;@cuda.jit은 이 함수가 CUDA 커널임을 알려줌.&lt;/p&gt;</description></item><item><title/><link>https://kimchioverfit.github.io/Study/cuda/cuda_study_order/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://kimchioverfit.github.io/Study/cuda/cuda_study_order/</guid><description>&lt;h1 id="cuda-study-order"&gt;CUDA Study Order&lt;/h1&gt;
+&lt;p&gt;CUDA를 공부할 때는 문법부터 외우기보다, CPU와 GPU가 일을 나누는 방식부터 잡는 것이 좋음.
+아래 순서는 CUDA C/C++ 기준으로 핵심 개념을 먼저 익히고, 이후 Python CUDA(Numba, CuPy, PyTorch extension 등)로 확장하는 흐름임.&lt;/p&gt;
+&lt;hr&gt;
+&lt;h2 id="0-선수-지식"&gt;0. 선수 지식&lt;/h2&gt;
+&lt;p&gt;CUDA는 병렬 프로그래밍, 메모리 계층, C/C++ 포인터 개념이 같이 쓰임.&lt;/p&gt;
+&lt;p&gt;먼저 확인할 것:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;C/C++ 기본 문법&lt;/li&gt;
+&lt;li&gt;포인터와 배열&lt;/li&gt;
+&lt;li&gt;stack / heap 메모리&lt;/li&gt;
+&lt;li&gt;CPU cache 개념&lt;/li&gt;
+&lt;li&gt;thread, process 차이&lt;/li&gt;
+&lt;li&gt;행렬 연산 기초&lt;/li&gt;
+&lt;li&gt;Python + NumPy 배열 연산&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;실습:&lt;/p&gt;</description></item><item><title/><link>https://kimchioverfit.github.io/Study/cuda/cuda_sync_stream/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://kimchioverfit.github.io/Study/cuda/cuda_sync_stream/</guid><description>&lt;h1 id="cuda-동기화와-stream"&gt;CUDA 동기화와 Stream&lt;/h1&gt;
+&lt;blockquote&gt;
+&lt;p&gt;결론부터 아주 쉽게: 동기화는 &lt;strong&gt;안 하면 값이 틀리고, 너무 하면 느려짐.&lt;/strong&gt;
+기다려야 하는 상대가 누구인지에 따라 도구가 다름. 같은 block이면 &lt;code&gt;__syncthreads()&lt;/code&gt;, 다른 kernel이면 stream과 event, CPU라면 synchronize 함수를 씀.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;hr&gt;
+&lt;h2 id="-1-범위별-도구"&gt;🔷 1. 범위별 도구&lt;/h2&gt;
+&lt;table&gt;
+	&lt;thead&gt;
+			&lt;tr&gt;
+					&lt;th&gt;누구를 기다리나&lt;/th&gt;
+					&lt;th&gt;도구&lt;/th&gt;
+			&lt;/tr&gt;
+	&lt;/thead&gt;
+	&lt;tbody&gt;
+			&lt;tr&gt;
+					&lt;td&gt;같은 warp의 thread&lt;/td&gt;
+					&lt;td&gt;&lt;code&gt;__syncwarp()&lt;/code&gt;&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;같은 block의 thread&lt;/td&gt;
+					&lt;td&gt;&lt;code&gt;__syncthreads()&lt;/code&gt;&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;같은 stream의 앞선 작업&lt;/td&gt;
+					&lt;td&gt;자동. 넣은 순서대로 실행됨&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;다른 stream의 작업&lt;/td&gt;
+					&lt;td&gt;&lt;code&gt;cudaStreamWaitEvent()&lt;/code&gt;&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;CPU가 GPU를&lt;/td&gt;
+					&lt;td&gt;&lt;code&gt;cudaEventSynchronize()&lt;/code&gt;, &lt;code&gt;cudaStreamSynchronize()&lt;/code&gt;, &lt;code&gt;cudaDeviceSynchronize()&lt;/code&gt;&lt;/td&gt;
+			&lt;/tr&gt;
+	&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;hr&gt;
+&lt;h2 id="-2-block-안--__syncthreads"&gt;🔷 2. Block 안 — &lt;code&gt;__syncthreads()&lt;/code&gt;&lt;/h2&gt;
+&lt;div class="highlight"&gt;&lt;pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"&gt;&lt;code class="language-cpp" data-lang="cpp"&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;tile[threadIdx.x] &lt;span style="color:#f92672"&gt;=&lt;/span&gt; in[i];
+&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;__syncthreads(); &lt;span style="color:#75715e"&gt;// 없으면 아직 안 써진 이웃 값을 읽을 수 있음
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style="display:flex;"&gt;&lt;span&gt;&lt;span style="color:#66d9ef"&gt;float&lt;/span&gt; v &lt;span style="color:#f92672"&gt;=&lt;/span&gt; tile[(threadIdx.x &lt;span style="color:#f92672"&gt;+&lt;/span&gt; &lt;span style="color:#ae81ff"&gt;1&lt;/span&gt;) &lt;span style="color:#f92672"&gt;%&lt;/span&gt; blockDim.x];&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;모든 thread가 도착해야 풀림. 그래서 일부 thread만 지나가는 곳에 두면 안 됨.&lt;/p&gt;</description></item><item><title/><link>https://kimchioverfit.github.io/Study/cuda/kernel/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>https://kimchioverfit.github.io/Study/cuda/kernel/</guid><description>&lt;h1 id="kernel--cuda-실행-모델"&gt;Kernel — CUDA 실행 모델&lt;/h1&gt;
+&lt;p&gt;커널이라고 해서 헷갈릴 수 있는데, 사실 커널은 OS의 커널뿐 아니라 &lt;strong&gt;GPU에서 병렬로 실행되는 함수&lt;/strong&gt;를 가리키는 말이기도 함. (convolution의 kernel은 또 다른 뜻으로, 필터 가중치임.)&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;결론부터 아주 쉽게: &lt;strong&gt;&amp;ldquo;픽셀 하나를 처리하는 함수&amp;quot;를 하나만 작성&lt;/strong&gt;하면, GPU가 그 함수를 픽셀 수만큼 동시에 실행해 줌.
+각 thread는 자기 번호를 보고 &amp;ldquo;나는 몇 번째 픽셀 담당인지&amp;rdquo; 계산함.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;hr&gt;
+&lt;h2 id="-1-grid--block--thread--warp"&gt;🔷 1. grid · block · thread · warp&lt;/h2&gt;
+&lt;pre tabindex="0"&gt;&lt;code&gt;grid (kernel 호출 한 번)
+ ├─ block (0,0) ── thread 0 … 255 ← 같은 block끼리만 shared memory를 공유함
+ ├─ block (1,0) ── thread 0 … 255
+ └─ …
+ └ 32개씩 묶은 것이 warp ← 하드웨어가 실제로 실행하는 단위&lt;/code&gt;&lt;/pre&gt;&lt;table&gt;
+	&lt;thead&gt;
+			&lt;tr&gt;
+					&lt;th&gt;단위&lt;/th&gt;
+					&lt;th&gt;정하는 쪽&lt;/th&gt;
+					&lt;th&gt;기억할 것&lt;/th&gt;
+			&lt;/tr&gt;
+	&lt;/thead&gt;
+	&lt;tbody&gt;
+			&lt;tr&gt;
+					&lt;td&gt;thread&lt;/td&gt;
+					&lt;td&gt;개발자&lt;/td&gt;
+					&lt;td&gt;데이터 하나를 담당함&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;warp&lt;/td&gt;
+					&lt;td&gt;하드웨어 (NVIDIA GPU는 32개)&lt;/td&gt;
+					&lt;td&gt;같은 명령을 함께 실행함&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;block&lt;/td&gt;
+					&lt;td&gt;개발자&lt;/td&gt;
+					&lt;td&gt;최대 1,024 thread. SM 하나에 배치되고 다른 SM으로 옮겨 가지 않음&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;grid&lt;/td&gt;
+					&lt;td&gt;개발자&lt;/td&gt;
+					&lt;td&gt;block 간 실행 순서는 보장되지 않음&lt;/td&gt;
+			&lt;/tr&gt;
+	&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;SM(Streaming Multiprocessor)은 GPU 안의 작업장임. block이 하나씩 배정되고, 빈자리가 나면 다음 block이 들어감. 그래서 &lt;strong&gt;block끼리 순서에 의존하는 코드는 작성하면 안 됨.&lt;/strong&gt;&lt;/p&gt;</description></item></channel></rss>
